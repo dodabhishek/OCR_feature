@@ -106,6 +106,7 @@ function App() {
             {currentView === "workspace" && selectedAssetId && (
               <AnnotationWorkspace
                 assetId={selectedAssetId}
+                project={selectedProject}
                 onBack={() => {
                   setCurrentView("dashboard");
                   setSelectedAssetId(null);

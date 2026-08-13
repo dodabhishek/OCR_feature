@@ -28,6 +28,7 @@ def manage_projects():
     if request.method == "POST":
         data = request.json or {}
         name = data.get("name")
+        schema_keys = data.get("schemaKeys", [])
         if not name:
             return jsonify({"error": "Project name is required"}), 400
 
@@ -35,6 +36,7 @@ def manage_projects():
         project_doc = {
             "id": project_id,
             "name": name,
+            "schemaKeys": schema_keys,
             "createdAt": datetime.utcnow().isoformat() + "Z"
         }
         db.projects.insert_one(project_doc)
@@ -45,6 +47,8 @@ def manage_projects():
     projects = list(db.projects.find({}))
     for p in projects:
         p["_id"] = str(p["_id"])
+        if "id" not in p and "projectId" in p:
+            p["id"] = p["projectId"]
     return jsonify(projects)
 
 # Upload assets to a project
@@ -55,7 +59,7 @@ def upload_asset(project_id):
         return jsonify({"error": "Database connection unavailable"}), 500
 
     # Verify project exists
-    project = db.projects.find_one({"id": project_id})
+    project = db.projects.find_one({"$or": [{"id": project_id}, {"projectId": project_id}]})
     if not project:
         return jsonify({"error": "Project not found"}), 404
 
@@ -69,6 +73,7 @@ def upload_asset(project_id):
     if file and allowed_file(file.filename):
         original_name = file.filename
         ext = original_name.rsplit(".", 1)[1].lower()
+        engine = request.form.get("engine", "easyocr-v1.7")
         
         os.makedirs(UPLOAD_DIR, exist_ok=True)
 
@@ -102,7 +107,7 @@ def upload_asset(project_id):
                         "labels": ["TextLine"],
                         "ocr": {
                             "status": STATUS_PENDING,
-                            "engine": "easyocr-v1.7",
+                            "engine": engine,
                             "processedAt": None,
                             "fullText": "",
                             "words": []
@@ -152,7 +157,7 @@ def upload_asset(project_id):
                 "labels": ["TextLine"],
                 "ocr": {
                     "status": STATUS_PENDING,
-                    "engine": "easyocr-v1.7",
+                    "engine": engine,
                     "processedAt": None,
                     "fullText": "",
                     "words": []
@@ -210,3 +215,28 @@ def update_annotations(asset_id):
         {"$set": {"annotations": annotations}}
     )
     return jsonify({"status": "success", "message": "Annotations updated successfully"})
+
+# Export project data
+@ocr_bp.route("/projects/<project_id>/export", methods=["GET"])
+def export_project_data(project_id):
+    db = get_db()
+    if db is None:
+        return jsonify({"error": "Database connection unavailable"}), 500
+    
+    project = db.projects.find_one({"$or": [{"id": project_id}, {"projectId": project_id}]})
+    if not project:
+        return jsonify({"error": "Project not found"}), 404
+        
+    assets = list(db.assets.find({"projectId": project_id}))
+    for a in assets:
+        a["_id"] = str(a["_id"])
+        
+    export_payload = {
+        "projectId": project.get("id") or project.get("projectId"),
+        "projectName": project.get("name"),
+        "schemaKeys": project.get("schemaKeys", []),
+        "exportedAt": datetime.utcnow().isoformat() + "Z",
+        "assets": assets
+    }
+    return jsonify(export_payload)
+

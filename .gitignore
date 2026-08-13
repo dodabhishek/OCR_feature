@@ -1,0 +1,29 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python caching
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# User Uploaded Files (Local Storage)
+backend/uploads/
+
+# Node dependencies & Frontend Build
+**/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Editor / System files
+.DS_Store
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

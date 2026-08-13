@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Upload, FileText, Loader2, Play, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Upload, FileText, Loader2, Play, AlertCircle, CheckCircle2, Download, Settings } from "lucide-react";
 import { projectAPI } from "../utils/api";
 import { API_BASE_URL } from "../constants";
 
@@ -61,6 +61,23 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const data = await projectAPI.exportData(project.id);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${project.name.toLowerCase().replace(/\s+/g, "_")}_annotations.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error(err);
+      setError("Failed to export project annotations.");
+    }
+  };
+
   const getStatusBadge = (status) => {
     switch (status) {
       case "COMPLETED":
@@ -96,14 +113,34 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
 
   return (
     <div style={{ maxWidth: "1000px", margin: "40px auto", padding: "0 20px" }}>
+      
+      {/* Top Header Controls */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "30px" }}>
         <button onClick={onBack} className="btn-secondary" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <ArrowLeft size={16} />
           Back to Projects
         </button>
-        <h1 style={{ fontSize: "28px", fontWeight: "600", color: "#f8fafc" }}>
-          {project.name}
-        </h1>
+        
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button onClick={handleExport} className="btn-secondary" style={{ display: "flex", alignItems: "center", gap: "8px", borderColor: "#38bdf8" }}>
+            <Download size={16} color="#38bdf8" />
+            Export Annotations
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-panel" style={{ padding: "24px", marginBottom: "30px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+        <div>
+          <h1 style={{ fontSize: "28px", fontWeight: "600", color: "#f8fafc" }}>
+            {project.name}
+          </h1>
+          {project.schemaKeys && project.schemaKeys.length > 0 && (
+            <p style={{ color: "#94a3b8", fontSize: "14px", marginTop: "4px" }}>
+              Active Schema Keys: {project.schemaKeys.join(", ")}
+            </p>
+          )}
+        </div>
+
       </div>
 
       {error && (
@@ -137,13 +174,13 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
         {uploading ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
             <Loader2 size={48} color="#38bdf8" className="animate-spin" />
-            <h3 style={{ fontSize: "18px", color: "#f8fafc" }}>Uploading & Queueing OCR...</h3>
+            <h3 style={{ fontSize: "18px", color: "#f8fafc" }}>Uploading & Processing Page Documents...</h3>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
             <Upload size={48} color="#38bdf8" />
-            <h3 style={{ fontSize: "18px", color: "#f8fafc" }}>Upload Image Asset</h3>
-            <p style={{ color: "#94a3b8", fontSize: "14px" }}>PNG, JPG, JPEG, or WEBP. EasyOCR will automatically extract text.</p>
+            <h3 style={{ fontSize: "18px", color: "#f8fafc" }}>Upload Image or PDF</h3>
+            <p style={{ color: "#94a3b8", fontSize: "14px" }}>PNG, JPG, JPEG, WEBP or multi-page PDF documents.</p>
           </div>
         )}
       </div>
@@ -152,7 +189,7 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
       <div className="glass-panel" style={{ padding: "30px" }}>
         <h2 style={{ fontSize: "22px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "10px" }}>
           <FileText size={22} color="#38bdf8" />
-          Document Assets
+          Document Assets ({assets.length})
         </h2>
 
         {loading ? (
@@ -206,9 +243,16 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
                     <h4 style={{ fontSize: "16px", fontWeight: "500", color: "#f8fafc", marginBottom: "4px", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                       {asset.originalName}
                     </h4>
-                    <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "16px" }}>
-                      Uploaded: {new Date(asset.createdAt).toLocaleDateString()}
-                    </p>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                      <span style={{ fontSize: "12px", color: "#94a3b8" }}>
+                        {new Date(asset.createdAt).toLocaleDateString()}
+                      </span>
+                      {asset.ocr?.engine && (
+                        <span style={{ fontSize: "11px", color: "#64748b" }}>
+                          {asset.ocr.engine.replace("-mock", " (Mock)")}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   
                   <button 

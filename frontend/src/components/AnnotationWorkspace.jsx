@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Save, Plus, Trash2, ZoomIn, ZoomOut, Check } from "lucide-react";
+import { ArrowLeft, Save, Plus, Trash2, ZoomIn, ZoomOut, Check, Search, Tag } from "lucide-react";
 import { assetAPI } from "../utils/api";
 import { API_BASE_URL } from "../constants";
 
-export default function AnnotationWorkspace({ assetId, onBack }) {
+export default function AnnotationWorkspace({ assetId, project, onBack }) {
   const [asset, setAsset] = useState(null);
   const [annotations, setAnnotations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -11,6 +11,7 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Zoom & Image Dimensions
   const [zoom, setZoom] = useState(1);
@@ -81,6 +82,12 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
   const handleTextChange = (id, newText) => {
     setAnnotations((prev) =>
       prev.map((ann) => (ann.id === id ? { ...ann, ocrText: newText } : ann))
+    );
+  };
+
+  const handleLabelChange = (id, newLabel) => {
+    setAnnotations((prev) =>
+      prev.map((ann) => (ann.id === id ? { ...ann, label: newLabel } : ann))
     );
   };
 
@@ -173,9 +180,15 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
 
   const selectedAnnotation = annotations.find((ann) => ann.id === selectedId);
 
+  // Search filter
+  const filteredAnnotations = annotations.filter((ann) =>
+    ann.ocrText.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div style={{ display: "flex", height: "calc(100vh - 60px)", flexDirection: "column" }}>
-      {/* Top bar */}
+      
+      {/* Top Bar */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 24px", borderBottom: "1px solid var(--border-glow)", background: "rgba(6, 13, 32, 0.8)", backdropFilter: "blur(8px)", zIndex: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <button onClick={onBack} className="btn-secondary" style={{ padding: "6px 12px" }}>
@@ -263,6 +276,9 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
             {annotations.map((ann) => {
               const { x, y, width, height } = ann.coordinates;
               const isSelected = ann.id === selectedId;
+              const matchesSearch = searchQuery && ann.ocrText.toLowerCase().includes(searchQuery.toLowerCase());
+              const isMapped = ann.label !== "TextLine";
+              
               return (
                 <div
                   key={ann.id}
@@ -276,13 +292,29 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
                     top: `${y * scaleY}px`,
                     width: `${width * scaleX}px`,
                     height: `${height * scaleY}px`,
-                    border: isSelected ? "2px solid #38bdf8" : "1px solid rgba(56, 189, 248, 0.5)",
-                    background: isSelected ? "rgba(56, 189, 248, 0.15)" : "rgba(56, 189, 248, 0.05)",
-                    boxShadow: isSelected ? "0 0 8px rgba(56, 189, 248, 0.5)" : "none",
+                    border: isSelected 
+                      ? "2px solid #38bdf8" 
+                      : matchesSearch 
+                        ? "2px solid #fbbf24" 
+                        : isMapped 
+                          ? "1.5px solid #a855f7" 
+                          : "1px solid rgba(56, 189, 248, 0.5)",
+                    background: isSelected 
+                      ? "rgba(56, 189, 248, 0.15)" 
+                      : matchesSearch 
+                        ? "rgba(251, 191, 36, 0.2)" 
+                        : isMapped
+                          ? "rgba(168, 85, 247, 0.1)"
+                          : "rgba(56, 189, 248, 0.05)",
+                    boxShadow: isSelected 
+                      ? "0 0 8px rgba(56, 189, 248, 0.5)" 
+                      : matchesSearch 
+                        ? "0 0 8px rgba(251, 191, 36, 0.6)" 
+                        : "none",
                     cursor: "pointer",
                     transition: "border-color 0.1s, background-color 0.1s",
                   }}
-                  title={ann.ocrText}
+                  title={isMapped ? `[${ann.label}] ${ann.ocrText}` : ann.ocrText}
                 />
               );
             })}
@@ -316,7 +348,7 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
             overflow: "hidden"
           }}
         >
-          {/* Editor Header / Form */}
+          {/* Active Bounding Box Detail Form */}
           <div style={{ padding: "20px", borderBottom: "1px solid var(--border-glow)" }}>
             <h4 style={{ fontSize: "16px", fontWeight: "600", color: "#f8fafc", marginBottom: "12px" }}>
               Active Bounding Box
@@ -324,6 +356,38 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
             
             {selectedAnnotation ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                
+                {/* Key-Value Schema Field Mapping Dropdown */}
+                {project?.schemaKeys && project.schemaKeys.length > 0 && (
+                  <div>
+                    <label style={{ fontSize: "12px", color: "#94a3b8", display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
+                      <Tag size={13} color="#38bdf8" />
+                      Map to Schema Key
+                    </label>
+                    <select
+                      value={selectedAnnotation.label}
+                      onChange={(e) => handleLabelChange(selectedAnnotation.id, e.target.value)}
+                      className="glass-input"
+                      style={{ 
+                        width: "100%", 
+                        background: "#060d20", 
+                        border: "1px solid var(--border-glow)", 
+                        color: "#f8fafc", 
+                        padding: "8px", 
+                        borderRadius: "8px",
+                        fontSize: "14px",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <option value="TextLine">None (Generic Text Line)</option>
+                      {project.schemaKeys.map((k) => (
+                        <option key={k} value={k}>{k}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Annotation Textarea */}
                 <div>
                   <label style={{ fontSize: "12px", color: "#94a3b8", display: "block", marginBottom: "6px" }}>Recognized Text</label>
                   <textarea
@@ -361,50 +425,92 @@ export default function AnnotationWorkspace({ assetId, onBack }) {
               </div>
             ) : (
               <p style={{ color: "#94a3b8", fontSize: "14px", fontStyle: "italic", textAlign: "center", padding: "20px 0" }}>
-                Click a bounding box on the image or select from the list below to edit. Or click and drag on the image to create a new box.
+                Select a bounding box on the image or list below to edit. Click and drag on the image to create a new box.
               </p>
             )}
+          </div>
+
+          {/* Interactive Text Search Input */}
+          <div style={{ padding: "12px", borderBottom: "1px solid var(--border-glow)" }}>
+            <div style={{ position: "relative" }}>
+              <Search size={16} color="#94a3b8" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
+              <input
+                type="text"
+                className="glass-input"
+                placeholder="Search extracted text..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ width: "100%", paddingLeft: "36px", fontSize: "13px" }}
+              />
+            </div>
           </div>
 
           {/* List of all annotations */}
           <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
             <h5 style={{ fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", padding: "8px", marginBottom: "8px" }}>
-              Segments ({annotations.length})
+              Segments ({filteredAnnotations.length})
             </h5>
             
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              {annotations.map((ann) => (
-                <div
-                  key={ann.id}
-                  onClick={() => setSelectedId(ann.id)}
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "6px",
-                    background: ann.id === selectedId ? "rgba(56, 189, 248, 0.1)" : "rgba(255, 255, 255, 0.02)",
-                    border: ann.id === selectedId ? "1px solid rgba(56, 189, 248, 0.3)" : "1px solid transparent",
-                    cursor: "pointer",
-                    transition: "background 0.2s",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center"
-                  }}
-                >
-                  <span style={{ 
-                    fontSize: "14px", 
-                    color: ann.id === selectedId ? "#f8fafc" : "#cbd5e1",
-                    textOverflow: "ellipsis", 
-                    overflow: "hidden", 
-                    whiteSpace: "nowrap",
-                    maxWidth: "240px"
-                  }}>
-                    {ann.ocrText || <span style={{ color: "#ef4444", fontStyle: "italic" }}>[Empty Text]</span>}
-                  </span>
-                  
-                  <span style={{ fontSize: "10px", color: "#64748b" }}>
-                    {(ann.confidence * 100).toFixed(0)}%
-                  </span>
-                </div>
-              ))}
+              {filteredAnnotations.map((ann) => {
+                const isMapped = ann.label !== "TextLine";
+                return (
+                  <div
+                    key={ann.id}
+                    onClick={() => setSelectedId(ann.id)}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "6px",
+                      background: ann.id === selectedId 
+                        ? "rgba(56, 189, 248, 0.1)" 
+                        : isMapped 
+                          ? "rgba(168, 85, 247, 0.05)" 
+                          : "rgba(255, 255, 255, 0.02)",
+                      border: ann.id === selectedId 
+                        ? "1px solid rgba(56, 189, 248, 0.3)" 
+                        : isMapped 
+                          ? "1px solid rgba(168, 85, 247, 0.2)"
+                          : "1px solid transparent",
+                      cursor: "pointer",
+                      transition: "background 0.2s",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px"
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ 
+                        fontSize: "14px", 
+                        color: ann.id === selectedId ? "#f8fafc" : "#cbd5e1",
+                        textOverflow: "ellipsis", 
+                        overflow: "hidden", 
+                        whiteSpace: "nowrap",
+                        maxWidth: "220px",
+                        fontWeight: isMapped ? "500" : "normal"
+                      }}>
+                        {ann.ocrText || <span style={{ color: "#ef4444", fontStyle: "italic" }}>[Empty Text]</span>}
+                      </span>
+                      
+                      <span style={{ fontSize: "10px", color: "#64748b" }}>
+                        {(ann.confidence * 100).toFixed(0)}%
+                      </span>
+                    </div>
+
+                    {isMapped && (
+                      <span style={{ 
+                        fontSize: "10px", 
+                        color: "#c084fc", 
+                        background: "rgba(168, 85, 247, 0.1)", 
+                        padding: "1px 6px", 
+                        borderRadius: "4px",
+                        alignSelf: "flex-start" 
+                      }}>
+                        Schema Key: {ann.label}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

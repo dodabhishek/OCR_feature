@@ -10,13 +10,14 @@ export const projectAPI = {
     const res = await api.get("/projects");
     return res.data;
   },
-  create: async (name) => {
-    const res = await api.post("/projects", { name });
+  create: async (name, schemaKeys = []) => {
+    const res = await api.post("/projects", { name, schemaKeys });
     return res.data;
   },
-  uploadAsset: async (projectId, file) => {
+  uploadAsset: async (projectId, file, engine = "easyocr-v1.7") => {
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("engine", engine);
     const res = await api.post(`/projects/${projectId}/upload`, formData, {
       headers: {
         "Content-Type": "multipart/form-data",
@@ -26,6 +27,10 @@ export const projectAPI = {
   },
   getAssets: async (projectId) => {
     const res = await api.get(`/projects/${projectId}/assets`);
+    return res.data;
+  },
+  exportData: async (projectId) => {
+    const res = await api.get(`/projects/${projectId}/export`);
     return res.data;
   },
 };
