@@ -1,6 +1,6 @@
-# Annotation Studio - OCR Annotation Platform
+# OCR Annotation Platform
 
-Annotation Studio is a premium web application for uploading document images and multi-page PDFs, automatically running OCR text extraction, and refining text bounding boxes with metadata schema keys.
+This OCR Annotation Platform is a premium web application for uploading document images and multi-page PDFs, automatically running OCR text extraction, and refining text bounding boxes with metadata schema keys.
 
 ---
 

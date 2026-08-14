@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Upload, FileText, Loader2, Play, AlertCircle, CheckCircle2, Download, Settings } from "lucide-react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { ArrowLeft, Upload, FileText, Loader2, Play, AlertCircle, CheckCircle2, Download } from "lucide-react";
 import { projectAPI } from "../utils/api";
 import { API_BASE_URL } from "../constants";
 
@@ -10,7 +10,7 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
   const [error, setError] = useState("");
   const fileInputRef = useRef(null);
 
-  const fetchAssets = async (showLoading = false) => {
+  const fetchAssets = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
       const data = await projectAPI.getAssets(project.id);
@@ -22,11 +22,11 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
     } finally {
       if (showLoading) setLoading(false);
     }
-  };
+  }, [project.id]);
 
   useEffect(() => {
     fetchAssets(true);
-  }, [project.id]);
+  }, [project.id, fetchAssets]);
 
   // Polling if any asset is pending or processing
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function DashboardPage({ project, onBack, onSelectAsset }) {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [assets]);
+  }, [assets, fetchAssets]);
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];

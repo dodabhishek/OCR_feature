@@ -29,9 +29,9 @@ function App() {
     fetchProjects();
   }, []);
 
-  const handleCreateProject = async (name) => {
+  const handleCreateProject = async (name, schemaKeys = []) => {
     try {
-      const newProj = await projectAPI.create(name);
+      const newProj = await projectAPI.create(name, schemaKeys);
       setProjects((prev) => [...prev, newProj]);
     } catch (err) {
       console.error("Failed to create project", err);
@@ -65,7 +65,7 @@ function App() {
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <Folder size={24} color="#38bdf8" />
           <span style={{ fontSize: "20px", fontWeight: "600", letterSpacing: "0.5px" }}>
-            Annotation Studio
+            OCR Annotation Tool
           </span>
         </div>
         <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
